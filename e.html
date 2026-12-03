@@ -28,7 +28,7 @@
         <div class="meta" id="meta"></div>
       </div>
       <form class="card" id="nameForm">
-        <div class="small muted" style="line-height:1.5">Uygulama indirmenize gerek yok. Çektiğiniz kareler çiftin ortak albümünde toplanır.</div>
+        <div class="small muted" style="line-height:1.5" id="welcomeNote">Uygulama indirmenize gerek yok. Çektiğiniz kareler çiftin ortak albümünde toplanır.</div>
         <label class="field" for="gname">Adınız</label>
         <input class="input" id="gname" placeholder="Örn. Zeynep" autocomplete="given-name" maxlength="30" required>
         <label class="check"><input type="checkbox" id="kvkk" required> <span>Çektiğim fotoğrafların etkinlik sahibine iletilmesini ve <a href="kvkk.html" target="_blank">aydınlatma metninde</a> belirtilen süre boyunca saklanmasını kabul ediyorum.</span></label>
@@ -68,9 +68,9 @@
       <div class="card center" style="padding:28px 20px">
         <div style="font-size:44px;line-height:1">🎞️</div>
         <div class="serif" style="font-size:30px;margin-top:10px">Filminiz bitti!</div>
-        <p style="margin:10px 0 4px;line-height:1.5"><b id="finName"></b>, <span id="finCount"></span> karenizin hepsi <b id="finCouple"></b> çiftinin albümüne ulaştı.</p>
+        <p style="margin:10px 0 4px;line-height:1.5"><b id="finName"></b>, <span id="finCount"></span> karenizin hepsi <span id="finWhere"><b id="finCouple"></b> çiftinin albümüne</span> ulaştı.</p>
         <p class="muted small" id="finReveal" style="line-height:1.5"></p>
-        <p style="margin-top:14px;line-height:1.5">Bu güzel geceye ortak olduğunuz için teşekkürler 💛<br><span class="muted small">Bu sayfayı artık kapatabilirsiniz.</span></p>
+        <p style="margin-top:14px;line-height:1.5"><span id="finThanks">Bu güzel geceye</span> ortak olduğunuz için teşekkürler 💛<br><span class="muted small">Bu sayfayı artık kapatabilirsiniz.</span></p>
       </div>
       <div class="section-title" style="margin-top:22px">Çektiğiniz kareler</div>
       <div class="mine" id="finMine"></div>
@@ -122,8 +122,15 @@
   if (!ev.accepting) {
     return fatal(`<div class="serif" style="font-size:28px">${esc(App.couple(ev))}</div><p class="muted" style="margin-top:8px">Bu etkinlik artık fotoğraf kabul etmiyor. Katıldığınız için teşekkürler!</p>`);
   }
+  const isCouple = ["Düğün", "Nişan", "Kına", "Söz"].includes(ev.event_type);
+  const whereTo = isCouple ? "çiftin albümüne" : "etkinlik albümüne";
+  if (!isCouple) {
+    $("#welcomeNote").textContent = "Uygulama indirmenize gerek yok. Çektiğiniz kareler etkinliğin ortak albümünde toplanır.";
+    $("#finWhere").textContent = "etkinlik albümüne";
+    $("#finThanks").textContent = "Bu etkinliğe";
+  }
   $("#revealNote").textContent = ev.revealed
-    ? "Çektiğiniz kareler anında çiftin albümüne düşer."
+    ? "Çektiğiniz kareler anında " + whereTo + " düşer."
     : "Tek kullanımlık makine gibi: kareleriniz " + App.fmtDateTime(ev.reveal_at) + "'da albümde açılır.";
 
   function show(view) { $("#welcome").classList.toggle("hidden", view !== "welcome"); $("#camera").classList.toggle("hidden", view !== "camera"); }
@@ -154,7 +161,7 @@
   function showFinished() {
     $("#finName").textContent = name;
     $("#finCount").textContent = ev.photo_limit ? ev.photo_limit : "";
-    $("#finCouple").textContent = App.couple(ev);
+    { const fc = $("#finCouple"); if (fc) fc.textContent = App.couple(ev); }
     $("#finReveal").textContent = ev.revealed ? "" : "Kareler " + App.fmtDateTime(ev.reveal_at) + "'da albümde açılacak.";
     $("#finMine").innerHTML = $("#mine").innerHTML;
     $("#welcome").classList.add("hidden"); $("#camera").classList.add("hidden");
