@@ -55,6 +55,11 @@
         <button class="btn ghost" id="acceptBtn"></button>
       </div>
       <div class="note">Bu sayfanın linki size özeldir. Silinme tarihinden önce fotoğraflarınızı indirmeyi unutmayın.</div>
+      <div class="card" style="margin-top:14px;border:2px solid var(--accent);display:flex;flex-direction:column;gap:10px">
+        <b>Beğendiniz mi? Sevdiklerinize önerin 💛</b>
+        <span class="small muted" style="line-height:1.5">Yakında düğünü olan bir arkadaşınız varsa tek dokunuşla gönderin.</span>
+        <a class="btn primary sm" id="recommendBtn" target="_blank" rel="noopener" style="align-self:flex-start">WhatsApp'tan öner</a>
+      </div>
     </section>
   </main>
 </div>
@@ -95,6 +100,10 @@
 
   function render() {
     const ev = data.event;
+    { const isCouple = ["Düğün", "Nişan", "Kına", "Söz"].includes(ev.event_type);
+      const ref = App.base() + (isCouple ? "cift.html" : "kurumsal.html") + "?ref=" + encodeURIComponent(ev.slug);
+      const t = isCouple ? "Bizim düğünde Anı Kamerası kullandık; misafirlerin çektiği yüzlerce kare tek albümde toplandı, çok güzel oldu. Sizin düğününüz için de bakın: " : "Etkinliğimizde Anı Kamerası kullandık; katılımcıların çektiği kareler tek albümde toplandı. Sizin etkinliğiniz için de bakın: ";
+      const rb = document.getElementById("recommendBtn"); if (rb) rb.href = "https://wa.me/?text=" + encodeURIComponent(t + ref); }
     App.applyBrand(ev.brand);
     $("#couple").textContent = App.couple(ev);
     $("#meta").textContent = ev.event_type + " · " + App.fmtDate(ev.event_date) + (ev.venue ? " · " + ev.venue : "");

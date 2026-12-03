@@ -100,7 +100,8 @@
 </div>
 <script>
   const WA = "905378875447";
-  const wa = (t) => "https://wa.me/" + WA + "?text=" + encodeURIComponent(t);
+  const REF = new URLSearchParams(location.search).get("ref");
+  const wa = (t) => "https://wa.me/" + WA + "?text=" + encodeURIComponent(t + (REF ? "\n(Anı Kamerası'nı " + REF + " etkinliğinde gördüm)" : ""));
   document.getElementById("waInfo").href = wa("Merhaba, Anı Kamerası hakkında bilgi almak istiyorum.\nDüğün tarihimiz: \nMekan: ");
   document.getElementById("waOrder").href = wa("Merhaba, Anı Kamerası paketi ayırtmak istiyorum.\nPaket (Standart / Premium): \nDüğün tarihimiz: \nMekan: \nİsimlerimiz: ");
 </script>

@@ -62,6 +62,7 @@
         <div class="mine" id="mine"></div>
       </div>
       <div class="note" id="revealNote"></div>
+      <div class="note" style="margin-top:6px"><a id="refLine" href="cift.html">Kendi düğününüz ya da etkinliğiniz için Anı Kamerası →</a></div>
     </section>
 
     <section id="finished" class="hidden">
@@ -72,6 +73,11 @@
         <p class="muted small" id="finReveal" style="line-height:1.5"></p>
         <p style="margin-top:14px;line-height:1.5"><span id="finThanks">Bu güzel geceye</span> ortak olduğunuz için teşekkürler 💛<br><span class="muted small">Bu sayfayı artık kapatabilirsiniz.</span></p>
       </div>
+      <a class="card" id="refCard" href="cift.html" style="display:flex;gap:14px;align-items:center;margin-top:12px;text-decoration:none;color:inherit;border:2px solid var(--accent)">
+        <div style="font-size:30px;line-height:1">💍</div>
+        <div style="flex:1;line-height:1.45"><b id="refTitle">Sizin de düğününüz mü var?</b><br><span class="small muted" id="refSub">Misafirleriniz de böyle çeksin. Bilgi ve teklif için dokunun.</span></div>
+        <div style="font-size:22px;color:var(--accent)">→</div>
+      </a>
       <div class="section-title" style="margin-top:22px">Çektiğiniz kareler</div>
       <div class="mine" id="finMine"></div>
     </section>
@@ -123,6 +129,9 @@
     return fatal(`<div class="serif" style="font-size:28px">${esc(App.couple(ev))}</div><p class="muted" style="margin-top:8px">Bu etkinlik artık fotoğraf kabul etmiyor. Katıldığınız için teşekkürler!</p>`);
   }
   const isCouple = ["Düğün", "Nişan", "Kına", "Söz"].includes(ev.event_type);
+  { const refUrl = (isCouple ? "cift.html" : "kurumsal.html") + "?ref=" + encodeURIComponent(slug);
+    $("#refCard").href = refUrl; $("#refLine").href = refUrl;
+    if (!isCouple) { $("#refTitle").textContent = "Şirketinizin etkinliği mi var?"; $("#refSub").textContent = "Katılımcılarınız da böyle çeksin. Bilgi ve teklif için dokunun."; $("#refCard div").textContent = "🏢"; } }
   const whereTo = isCouple ? "çiftin albümüne" : "etkinlik albümüne";
   if (!isCouple) {
     $("#welcomeNote").textContent = "Uygulama indirmenize gerek yok. Çektiğiniz kareler etkinliğin ortak albümünde toplanır.";

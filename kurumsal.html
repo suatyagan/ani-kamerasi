@@ -91,7 +91,8 @@
 </div>
 <script>
   const WA = "905378875447";
-  const wa = (t) => "https://wa.me/" + WA + "?text=" + encodeURIComponent(t);
+  const REF = new URLSearchParams(location.search).get("ref");
+  const wa = (t) => "https://wa.me/" + WA + "?text=" + encodeURIComponent(t + (REF ? "\n(Anı Kamerası'nı " + REF + " etkinliğinde gördüm)" : ""));
   document.getElementById("waInfo").href = wa("Merhaba, kurumsal etkinliğimiz için Anı Kamerası hakkında bilgi almak istiyorum.\nŞirket: \nEtkinlik türü: \nTarih: \nKatılımcı sayısı: ");
   document.getElementById("waOrder").href = wa("Merhaba, kurumsal etkinliğimiz için Anı Kamerası teklifi istiyorum.\nŞirket: \nEtkinlik türü (toplantı / seminer / lansman / parti): \nTarih ve süre: \nKatılımcı sayısı: \nSalonda ekran var mı: \nLogo kullanımı ister misiniz: ");
 </script>
