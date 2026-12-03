@@ -6,6 +6,13 @@
 <meta name="robots" content="noindex">
 <title>Yönetim Paneli</title>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=DM+Mono:wght@500&display=swap" rel="stylesheet">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#f6f0e6">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Anı Kamerası">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="stylesheet" href="style.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
@@ -15,7 +22,7 @@
 <div class="app wide">
   <div class="topbar">
     <div class="brandmark"><span data-brand-logo><span class="dot"></span></span><span data-brand-name>Anı Kamerası</span> <span class="muted" style="font-weight:400">· Panel</span></div>
-    <div class="actions" style="align-items:center"><span class="small muted" id="who"></span><button class="btn ghost sm hidden" id="logout">Çıkış</button></div>
+    <div class="actions" style="align-items:center"><button class="btn ghost sm hidden" id="installBtn">📲 Uygulamayı yükle</button><span class="small muted" id="who"></span><button class="btn ghost sm hidden" id="logout">Çıkış</button></div>
   </div>
 
   <!-- Giriş -->
@@ -155,6 +162,19 @@
   const q = async (p) => { const { data, error } = await p; if (error) throw new Error(error.message); return data; };
   const opts = (arr, sel, empty) => (empty ? `<option value="">${empty}</option>` : "") + arr.map((x) => `<option value="${x.id}"${x.id === sel ? " selected" : ""}>${esc(x.name)}</option>`).join("");
   const statusPill = { new: '<span class="pill ok">Kullanılmamış</span>', used: '<span class="pill">Kullanıldı</span>', void: '<span class="pill off">İptal</span>' };
+
+  // ---------- uygulama olarak yükleme ----------
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+  const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  let deferredInstall = null;
+  addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredInstall = e; if (!standalone) $("#installBtn").classList.remove("hidden"); });
+  if (isIOS && !standalone) $("#installBtn").classList.remove("hidden");
+  $("#installBtn").onclick = async () => {
+    if (deferredInstall) { deferredInstall.prompt(); const r = await deferredInstall.userChoice; deferredInstall = null; if (r.outcome === "accepted") $("#installBtn").classList.add("hidden"); return; }
+    App.toast(isIOS ? "Safari'de alttaki Paylaş (□↑) düğmesine, sonra “Ana Ekrana Ekle”ye dokunun." : "Tarayıcı menüsünden “Uygulamayı yükle” ya da “Ana ekrana ekle”yi seçin.");
+  };
+  addEventListener("appinstalled", () => $("#installBtn").classList.add("hidden"));
 
   // ---------- oturum ----------
   App.loadSiteBrand();
