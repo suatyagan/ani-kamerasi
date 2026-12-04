@@ -61,6 +61,7 @@
         <input class="hidden-input" type="file" id="galInput" accept="image/*" multiple>
         <div class="mine" id="mine"></div>
       </div>
+      <div class="note hidden" id="queueNote" style="color:var(--accent);font-weight:500"></div>
       <div class="note" id="revealNote"></div>
       <div class="note" style="margin-top:6px"><a id="refLine" href="cift.html">Kendi düğününüz ya da etkinliğiniz için Anı Kamerası →</a></div>
     </section>
@@ -119,6 +120,25 @@
   }
   let name = App.storage.get("guestName:" + slug);
 
+  // ---- Çevrimdışı kuyruk: internet yokken kareler telefonda bekler, gelince yüklenir ----
+  const Q = (() => {
+    let dbp = null;
+    const db = () => dbp || (dbp = new Promise((res, rej) => {
+      const r = indexedDB.open("ak-queue", 1);
+      r.onupgradeneeded = () => r.result.createObjectStore("items", { keyPath: "id" });
+      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    }));
+    const tx = async (mode, fn) => { const d = await db(); return new Promise((res, rej) => { const t = d.transaction("items", mode); const out = fn(t.objectStore("items")); t.oncomplete = () => res(out && out.result); t.onerror = () => rej(t.error); }); };
+    return {
+      add: (item) => tx("readwrite", (st) => st.put(item)),
+      del: (id) => tx("readwrite", (st) => st.delete(id)),
+      all: async () => ((await tx("readonly", (st) => st.getAll())) || []).filter((x) => x.slug === slug),
+    };
+  })();
+  const isNetErr = (e) => !navigator.onLine || /fetch|network|load failed|timed? ?out|zaman aşımı|ERR_|abort/i.test(String((e && e.message) || e));
+  const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("zaman aşımı")), ms))]);
+  let queued = 0, syncing = false;
+
   try { ev = await rpc("ak_event_public", { p_slug: slug }); }
   catch (e) { return fatal(esc(e.message)); }
   App.applyBrand(ev.brand);
@@ -159,6 +179,12 @@
       remaining = st.remaining;
       $("#mine").innerHTML = st.shots.map((p) => `<img src="${App.photoUrl(p)}" alt="" loading="lazy">`).join("");
     } catch (e) { App.toast(e.message); }
+    try {
+      const items = await Q.all(); queued = items.length;
+      if (queued && remaining !== null) remaining = Math.max(0, remaining - queued);
+      items.sort((a, b) => a.ts - b.ts).forEach((it) => $("#mine").insertAdjacentHTML("afterbegin", `<img src="${URL.createObjectURL(it.blob)}" alt="" data-wait="${it.id}" style="opacity:.45;outline:3px dashed var(--accent);outline-offset:-3px">`));
+      renderQueue(); if (queued) sync();
+    } catch (e) { /* IndexedDB yoksa kuyruk devre dışı */ }
     renderCounter();
   }
   function renderCounter() {
@@ -178,18 +204,63 @@
     window.scrollTo(0, 0);
   }
 
-  async function upload(file) {
-    const blob = await App.processImage(file, { enhance: true, film, stamp: App.stamp(ev.event_date) });
-    const r = await rpc("ak_reserve_photo", { p_slug: slug, p_token: token, p_guest_name: name });
-    const { error } = await App.sb.storage.from("ak-photos").upload(r.path, blob, { contentType: "image/jpeg", upsert: false, cacheControl: "31536000" });
+  async function send(blob) {
+    const r = await withTimeout(rpc("ak_reserve_photo", { p_slug: slug, p_token: token, p_guest_name: name }), 20000);
+    const { error } = await withTimeout(App.sb.storage.from("ak-photos").upload(r.path, blob, { contentType: "image/jpeg", upsert: false, cacheControl: "31536000" }), 60000);
     if (error) throw new Error("Yükleme başarısız: " + error.message);
-    await rpc("ak_confirm_photo", { p_photo_id: r.photo_id, p_token: token });
-    remaining = r.remaining;
+    await withTimeout(rpc("ak_confirm_photo", { p_photo_id: r.photo_id, p_token: token }), 20000);
+    return r;
+  }
+  function addThumb(blob, waitingId) {
     const url = URL.createObjectURL(blob);
     $("#last").src = url; $("#last").classList.remove("hidden"); $("#hint").classList.add("hidden");
-    $("#mine").insertAdjacentHTML("afterbegin", `<img src="${url}" alt="">`);
+    $("#mine").insertAdjacentHTML("afterbegin", `<img src="${url}" alt=""${waitingId ? ` data-wait="${waitingId}" style="opacity:.45;outline:3px dashed var(--accent);outline-offset:-3px"` : ""}>`);
     const fl = $("#flash"); fl.classList.remove("go"); void fl.offsetWidth; fl.classList.add("go");
   }
+  async function upload(file) {
+    const blob = await App.processImage(file, { enhance: true, film, stamp: App.stamp(ev.event_date) });
+    try {
+      if (queued) throw new Error("network: sırada bekleyen kareler var");  // sırayı korumak ve boşuna beklememek için
+      const r = await send(blob);
+      remaining = r.remaining; addThumb(blob);
+    } catch (e) {
+      if (!isNetErr(e)) throw e;
+      const id = Date.now() + "-" + Math.random().toString(36).slice(2, 8);
+      await Q.add({ id, slug, token, name, blob, ts: Date.now() });
+      queued++; if (remaining !== null) remaining = Math.max(0, remaining - 1);
+      addThumb(blob, id); renderQueue();
+      App.toast("İnternet yok: kare telefonunuzda bekliyor, bağlanınca kendiliğinden yüklenecek.");
+      setTimeout(sync, 15000);
+    }
+  }
+  function renderQueue() {
+    const n = $("#queueNote"); if (!n) return;
+    n.classList.toggle("hidden", !queued);
+    n.innerHTML = queued ? `⏳ <b>${queued}</b> kare internet bekliyor. Sayfayı kapatsanız da kaybolmaz; QR'ı tekrar açtığınızda yüklenir.` : "";
+  }
+  async function sync() {
+    if (syncing || !navigator.onLine) return;
+    syncing = true;
+    try {
+      const items = await Q.all(); queued = items.length; renderQueue();
+      for (const it of items.sort((a, b) => a.ts - b.ts)) {
+        try {
+          const r = await send(it.blob); remaining = r.remaining;
+          await Q.del(it.id); queued--;
+          const img = document.querySelector(`img[data-wait="${it.id}"]`); if (img) { img.removeAttribute("data-wait"); img.style.opacity = ""; img.style.outline = ""; }
+        } catch (e) {
+          if (isNetErr(e)) break;
+          await Q.del(it.id); queued--; App.toast(e.message);
+        }
+        renderQueue();
+      }
+      if (!queued && items.length) { App.toast("Bekleyen kareler yüklendi ✨"); renderCounter(); }
+    } catch (e) { /* bir dahaki denemede */ }
+    syncing = false;
+    if (queued) setTimeout(sync, 20000);
+  }
+  addEventListener("online", () => sync());
+  addEventListener("beforeunload", (e) => { if (queued) { e.preventDefault(); e.returnValue = ""; } });
 
   // Tek karede bulanık/karanlık uyarısı: poz harcanmadan tekrar çekme şansı
   function askQuality(q) {
