@@ -60,6 +60,7 @@
     <div class="t4">Telefon kameranızla kodu okutun</div>
     <div class="t5">Uygulama indirmenize gerek yok${ev.photo_limit ? " · kişi başı " + ev.photo_limit + " poz" : ""}</div>
     <div class="brand">${ev.brand.logo_url ? `<img src="${esc(ev.brand.logo_url)}" alt="">` : ""}${esc(ev.brand.name)} · ${esc(ev.brand.tagline || "Anı Kamerası")}</div>
+    ${ev.brand.code_prefix && ev.brand.code_prefix !== "YGN" ? '<div class="t5" style="margin-top:6px;font-size:10px">Altyapı: Yağan Dijital · foto.yagandijital.com</div>' : ""}
   </div>`;
   function render() { const n = +$("#cols").value; $("#sheet").style.setProperty("--cols", n >= 2 ? 2 : 1); $("#sheet").innerHTML = card.repeat(n); }
   $("#cols").onchange = render; render();

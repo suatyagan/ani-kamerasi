@@ -43,6 +43,7 @@
       if (b.logo_url) { e.innerHTML = `<img src="${App.esc(b.logo_url)}" alt="${App.esc(b.name)}">`; }
       else { e.innerHTML = `<span class="dot"></span>`; }
     });
+    App.$$("[data-credit]").forEach((e) => e.classList.toggle("hidden", !b.code_prefix || b.code_prefix === "YGN"));
     const t = document.querySelector("title");
     if (t && !t.dataset.base) t.dataset.base = t.textContent;
     if (t) t.textContent = t.dataset.base + " · " + b.name;
