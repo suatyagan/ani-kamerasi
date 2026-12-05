@@ -218,8 +218,9 @@
     $("#mine").insertAdjacentHTML("afterbegin", `<img src="${url}" alt=""${waitingId ? ` data-wait="${waitingId}" style="opacity:.45;outline:3px dashed var(--accent);outline-offset:-3px"` : ""}>`);
     const fl = $("#flash"); fl.classList.remove("go"); void fl.offsetWidth; fl.classList.add("go");
   }
-  async function upload(file) {
-    const blob = await App.processImage(file, { enhance: true, film, stamp: App.stamp(ev.event_date) });
+  const processed = (file) => App.processImage(file, { enhance: true, film, stamp: App.stamp(ev.event_date) });
+  async function upload(file, readyBlob) {
+    const blob = readyBlob || await processed(file);
     try {
       if (queued) throw new Error("network: sırada bekleyen kareler var");  // sırayı korumak ve boşuna beklememek için
       const r = await send(blob);
@@ -263,14 +264,24 @@
   addEventListener("online", () => sync());
   addEventListener("beforeunload", (e) => { if (queued) { e.preventDefault(); e.returnValue = ""; } });
 
-  // Tek karede bulanık/karanlık uyarısı: poz harcanmadan tekrar çekme şansı
-  function askQuality(q) {
+  // Tek karede önizleme: misafir kareyi görür, onaylarsa albüme gider. Onaylamazsa poz harcanmaz.
+  function askReview(q, previewUrl) {
     return new Promise((resolve) => {
-      $("#qcImg").src = q.url;
-      $("#qcTitle").textContent = q.dark ? "Bu kare çok karanlık çıktı 😕" : "Bu kare bulanık çıktı 😕";
-      $("#qcText").textContent = q.dark ? "Işığa biraz daha yaklaşıp tekrar deneyebilirsiniz. Pozunuz harcanmadı." : "Telefonu sabit tutup tekrar deneyebilirsiniz. Pozunuz harcanmadı.";
+      $("#qcImg").src = previewUrl;
+      if (q.blurry || q.dark) {
+        $("#qcTitle").textContent = q.dark ? "Bu kare çok karanlık çıktı 😕" : "Bu kare bulanık çıktı 😕";
+        $("#qcText").textContent = (q.dark ? "Işığa biraz daha yaklaşıp tekrar deneyebilirsiniz." : "Telefonu sabit tutup tekrar deneyebilirsiniz.") + " Pozunuz harcanmadı.";
+        $("#qcSend").textContent = "Yine de gönder";
+        $("#qcSend").className = "btn ghost"; $("#qcRetake").className = "btn primary";
+      } else {
+        $("#qcTitle").textContent = "Bu kare albüme gitsin mi?";
+        $("#qcText").textContent = "Beğenmediyseniz tekrar çekin, pozunuz harcanmaz.";
+        $("#qcSend").textContent = "✓ Albüme gönder";
+        $("#qcSend").className = "btn primary"; $("#qcRetake").className = "btn ghost";
+      }
+      $("#qcSend").style.cssText = "display:block;width:100%;margin-top:10px"; $("#qcRetake").style.cssText = "display:block;margin-top:10px";
       $("#qc").classList.remove("hidden");
-      const done = (v) => { $("#qc").classList.add("hidden"); URL.revokeObjectURL(q.url); $("#qcSend").onclick = null; $("#qcRetake").onclick = null; resolve(v); };
+      const done = (v) => { $("#qc").classList.add("hidden"); URL.revokeObjectURL(q.url); URL.revokeObjectURL(previewUrl); $("#qcSend").onclick = null; $("#qcRetake").onclick = null; resolve(v); };
       $("#qcSend").onclick = () => done(true);
       $("#qcRetake").onclick = () => done(false);
     });
@@ -278,17 +289,22 @@
 
   async function handle(files) {
     if (!files.length || busy) return;
+    let ready = null;
     if (files.length === 1) {
-      const q = await App.checkImage(files[0]);
-      if (q.blurry || q.dark) { if (!(await askQuality(q))) return; }
-      else URL.revokeObjectURL(q.url);
+      $("#uploading").textContent = "Hazırlanıyor…"; $("#uploading").classList.remove("hidden");
+      let q, blob;
+      try { [q, blob] = await Promise.all([App.checkImage(files[0]), processed(files[0])]); }
+      catch (e) { App.toast(e.message || "Kare işlenemedi, tekrar deneyin."); return; }
+      finally { $("#uploading").classList.add("hidden"); }
+      if (!(await askReview(q, URL.createObjectURL(blob)))) return;
+      ready = blob;
     }
     busy = true; renderCounter(); let ok = 0;
     for (let i = 0; i < files.length; i++) {
       if (remaining !== null && remaining <= 0) { App.toast("Pozlarınız bitti 🎞️"); break; }
       $("#uploading").textContent = files.length > 1 ? `Yükleniyor ${i + 1}/${files.length}…` : "Yükleniyor…";
       $("#uploading").classList.remove("hidden");
-      try { await upload(files[i]); ok++; }
+      try { await upload(files[i], i === 0 ? ready : null); ok++; }
       catch (e) { App.toast(e.message); break; }
     }
     $("#uploading").classList.add("hidden"); busy = false; renderCounter();
