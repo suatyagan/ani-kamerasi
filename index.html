@@ -109,6 +109,8 @@
         <div class="linkbox"><code id="albumLink"></code><button class="btn dark sm" data-copy="albumLink">Kopyala</button></div>
         <a class="btn ghost" id="albumBtn">Albümü aç</a>
       </div>
+      <a class="btn primary" id="waSelf" target="_blank" rel="noopener" style="margin-top:12px;background:#1f7a4d;border-color:#1f7a4d">💬 Bütün linkleri WhatsApp'tan gönder</a>
+      <div class="small muted" style="text-align:center;margin-top:6px">Kendinize ya da etkinlik sahibine gönderin; linkler kaybolmasın.</div>
     </section>
   </main>
 </div>
@@ -161,6 +163,7 @@
       $("#doneMeta").textContent = ev.event_type + " · " + App.fmtDate(ev.event_date);
       $("#doneQr").innerHTML = App.qrSvg(guest);
       $("#guestLink").textContent = guest; $("#albumLink").textContent = album;
+      $("#waSelf").href = App.waLink(App.msgWelcome({ ...ev, slug: r.slug, album_key: r.album_key }, ev.brand && ev.brand.name));
       $("#cardBtn").href = App.cardLink(r.slug); $("#albumBtn").href = album;
       $("#step-form").classList.add("hidden"); $("#step-done").classList.remove("hidden"); window.scrollTo(0, 0);
     } catch (err) { App.showError($("#eventErr"), err.message); }

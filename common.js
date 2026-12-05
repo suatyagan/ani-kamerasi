@@ -32,6 +32,40 @@
   App.albumLink = (slug, key) => App.base() + "album.html?s=" + encodeURIComponent(slug) + "&k=" + encodeURIComponent(key);
   App.cardLink = (slug) => App.base() + "card.html?s=" + encodeURIComponent(slug);
 
+  // ---- Müşteriye giden hazır WhatsApp mesajları (tek yerden) ----
+  App.isCouple = (ev) => ["Düğün", "Nişan", "Kına", "Söz"].includes(ev.event_type);
+  App.waLink = (text, phone) => "https://wa.me/" + (phone ? String(phone).replace(/\D/g, "").replace(/^0/, "90") : "") + "?text=" + encodeURIComponent(text);
+  App.msgWelcome = (ev, brandName) => {
+    return [
+      `Merhaba! ${App.couple(ev)} · ${ev.event_type} için Anı Kamerası hazır 🎉`,
+      "",
+      "🔑 *Size özel albüm (yönetim) linki*",
+      "Bütün fotoğrafları buradan görür ve indirirsiniz. Lütfen kaydedin, misafirlerle paylaşmayın:",
+      App.albumLink(ev.slug, ev.album_key),
+      "",
+      "📸 *Misafir linki*",
+      "Davet grubunuza gönderebilirsiniz; misafirler bu linkten uygulama indirmeden çeker:",
+      App.guestLink(ev.slug),
+      "",
+      "🖨️ *Masa kartları* (yazdırıp masalara koyun):",
+      App.cardLink(ev.slug),
+      "",
+      `Etkinlik tarihi: ${App.fmtDate(ev.event_date)}` + (ev.expires_at ? ` · Albüm ${App.fmtDate(ev.expires_at)} tarihine kadar açık.` : ""),
+      brandName ? "\n" + brandName : "",
+    ].join("\n");
+  };
+  App.msgDelivery = (ev, brandName) => {
+    return [
+      `Merhaba! ${App.couple(ev)} · ${ev.event_type} fotoğraflarınız hazır 💛`,
+      "",
+      "Misafirlerinizin çektiği bütün kareleri bu linkten görebilir, tek tuşla indirebilirsiniz:",
+      App.albumLink(ev.slug, ev.album_key),
+      "",
+      ev.expires_at ? `Albüm ${App.fmtDate(ev.expires_at)} tarihine kadar açık; fotoğraflarınızı bu tarihten önce indirmeyi unutmayın.` : "",
+      brandName ? "\n" + brandName : "",
+    ].join("\n");
+  };
+
   // Marka görünümü
   App.applyBrand = (b) => {
     if (!b) return;
