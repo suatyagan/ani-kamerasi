@@ -45,6 +45,7 @@
         <button class="btn dark" id="zipBtn">⬇ Tümünü indir (ZIP)</button>
         <button class="btn ghost" id="liveBtn">📺 Canlı ekran</button>
       </div>
+      <button class="btn primary" id="reelBtn" style="width:100%;margin-top:8px">🎬 Instagram videosu yap</button>
       <div class="err" id="zipErr"></div>
 
       <div class="section-title">Misafir linki</div>
@@ -63,6 +64,15 @@
     </section>
     <div class="note small hidden" data-credit style="text-align:center;margin-top:18px;opacity:.75">Altyapı: <a href="https://foto.yagandijital.com/cift" target="_blank" rel="noopener">Yağan Dijital · Anı Kamerası</a></div>
   </main>
+<div id="reel" class="hidden" style="position:fixed;inset:0;z-index:80;background:rgba(10,8,8,.92);display:flex;align-items:center;justify-content:center;padding:16px">
+  <div class="card center" style="max-width:380px;width:100%;display:flex;flex-direction:column;gap:12px;align-items:center">
+    <b style="font-size:18px">🎬 Instagram videosu</b>
+    <canvas id="reelCanvas" width="1080" height="1920" style="width:200px;height:356px;border-radius:14px;background:#111"></canvas>
+    <div class="small muted" id="reelMsg" style="line-height:1.5">Hazırlanıyor…</div>
+    <a class="btn primary hidden" id="reelDl" style="width:100%">⬇ Videoyu indir</a>
+    <button class="btn ghost" id="reelClose" style="width:100%">Kapat</button>
+  </div>
+</div>
 </div>
 
 <div class="viewer" id="viewer">
@@ -183,6 +193,109 @@
   const fileName = (p, i) => String(i + 1).padStart(4, "0") + "_" + App.slugify(p.guest) + ".jpg";
   App.slugify = (s) => String(s).toLocaleLowerCase("tr").replace(/ç/g, "c").replace(/ğ/g, "g").replace(/ı/g, "i").replace(/ö/g, "o").replace(/ş/g, "s").replace(/ü/g, "u").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "misafir";
   function saveBlob(b, name) { const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); }
+  // ---- Instagram videosu: telefonda, 1080x1920, kareler + isimler + marka ----
+  let reelStop = false;
+  $("#reelClose").onclick = () => { reelStop = true; $("#reel").classList.add("hidden"); };
+  $("#reelBtn").onclick = async () => {
+    const all = (data.photos || []).slice().sort((a, b) => String(a.at).localeCompare(String(b.at)));
+    if (all.length < 3) return App.toast("Video için en az 3 fotoğraf gerekli.");
+    if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) return App.toast("Bu tarayıcı video kaydını desteklemiyor. Chrome ya da Safari'nin güncel sürümünü deneyin.");
+    const MAX = 30, pick = all.length <= MAX ? all : Array.from({ length: MAX }, (_, i) => all[Math.round(i * (all.length - 1) / (MAX - 1))]);
+    reelStop = false; $("#reel").classList.remove("hidden"); $("#reelDl").classList.add("hidden");
+    const msg = (t) => ($("#reelMsg").innerHTML = t);
+    msg("Fotoğraflar yükleniyor… Ekranı kapatmayın.");
+    const imgs = [];
+    for (let i = 0; i < pick.length; i++) {
+      if (reelStop) return;
+      try {
+        const img = new Image(); img.crossOrigin = "anonymous"; img.src = App.photoUrl(pick[i].path);
+        await img.decode(); imgs.push(img);
+      } catch (e) { /* açılamayan kareyi atla */ }
+      msg(`Fotoğraflar yükleniyor… ${i + 1}/${pick.length}<br>Ekranı kapatmayın.`);
+    }
+    if (imgs.length < 3) return msg("Fotoğraflar yüklenemedi, internet bağlantınızı kontrol edin.");
+
+    const ev = data.event, accent = (ev.brand && ev.brand.primary_color) || "#e2552d";
+    const W = 1080, H = 1920, cv = $("#reelCanvas"), x = cv.getContext("2d");
+    let logo = null;
+    if (ev.brand && ev.brand.logo_url) { try { logo = new Image(); logo.src = ev.brand.logo_url; await logo.decode(); } catch (e) { logo = null; } }
+    await document.fonts.ready;
+    const INTRO = 2.6, PER = 1.9, FADE = 0.45, OUTRO = 3.2, TOTAL = INTRO + imgs.length * PER + OUTRO;
+    const ease = (t) => t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t);
+    const center = (txt, y, font, color) => { x.font = font; x.fillStyle = color; x.textAlign = "center"; x.fillText(txt, W / 2, y); };
+    function photo(img, t, alpha) {  // t: 0..1 bu karenin içinde
+      x.globalAlpha = alpha;
+      const r = img.width / img.height;
+      // arka plan: aynı kare, ekranı dolduracak, koyulaştırılmış
+      let bw = H * r, bh = H; if (bw < W) { bw = W; bh = W / r; }
+      x.save(); try { x.filter = "blur(28px) brightness(0.45)"; } catch (e) {}
+      x.drawImage(img, (W - bw) / 2 - 40, (H - bh) / 2 - 40, bw + 80, bh + 80); x.restore();
+      x.fillStyle = "rgba(0,0,0,.25)"; x.fillRect(0, 0, W, H);
+      // ön plan: karenin tamamı, hafif yakınlaşma
+      const z = 1 + 0.06 * t; let fw = W - 80, fh = fw / r; if (fh > H - 360) { fh = H - 360; fw = fh * r; }
+      fw *= z; fh *= z;
+      x.shadowColor = "rgba(0,0,0,.5)"; x.shadowBlur = 40;
+      x.drawImage(img, (W - fw) / 2, (H - fh) / 2, fw, fh);
+      x.shadowBlur = 0; x.globalAlpha = 1;
+    }
+    function frame(sec) {
+      x.globalAlpha = 1; x.fillStyle = "#1f1a17"; x.fillRect(0, 0, W, H);
+      const who = App.couple(ev), sub = ev.event_type + " · " + App.fmtDate(ev.event_date);
+      if (sec < INTRO) {
+        x.fillStyle = accent; x.fillRect(0, 0, W, H);
+        const a = ease(sec / 0.8); x.globalAlpha = a;
+        if (logo) x.drawImage(logo, W / 2 - 90, 560, 180, 180 * logo.height / logo.width);
+        center(who, 960, "400 112px 'Instrument Serif', Georgia, serif", "#fff");
+        center(sub, 1050, "400 44px 'DM Sans', sans-serif", "rgba(255,255,255,.9)");
+        x.globalAlpha = 1;
+      }
+      const p0 = sec - INTRO, idx = Math.floor(p0 / PER);
+      if (p0 >= -FADE && idx < imgs.length) {
+        const i = Math.max(0, idx), local = (p0 - i * PER) / PER;
+        if (i > 0 && p0 - i * PER < FADE) photo(imgs[i - 1], 1, 1);
+        const fadeIn = i === 0 ? ease((p0 + FADE) / FADE) : ease((p0 - i * PER) / FADE);
+        photo(imgs[i], Math.max(0, local), fadeIn);
+        x.globalAlpha = 1; center(who, H - 120, "400 50px 'Instrument Serif', Georgia, serif", "rgba(255,255,255,.92)");
+      }
+      const o = sec - (INTRO + imgs.length * PER);
+      if (o > -FADE) {
+        x.globalAlpha = ease((o + FADE) / FADE); x.fillStyle = "#1f1a17"; x.fillRect(0, 0, W, H);
+        center(who, 860, "400 104px 'Instrument Serif', Georgia, serif", "#fff");
+        center("misafirlerimizin gözünden", 950, "italic 400 58px 'Instrument Serif', Georgia, serif", accent);
+        if (logo) x.drawImage(logo, W / 2 - 70, 1180, 140, 140 * logo.height / logo.width);
+        center((ev.brand && ev.brand.name ? ev.brand.name + " · " : "") + "Anı Kamerası", 1420, "700 38px 'DM Sans', sans-serif", "rgba(255,255,255,.85)");
+        center("foto.yagandijital.com", 1480, "400 32px 'DM Sans', sans-serif", "rgba(255,255,255,.6)");
+        x.globalAlpha = 1;
+      }
+    }
+    frame(0);
+    const types = ["video/mp4;codecs=avc1.42E01E", "video/mp4", "video/webm;codecs=vp9", "video/webm"];
+    const type = types.find((t) => MediaRecorder.isTypeSupported(t)) || "";
+    const rec = new MediaRecorder(cv.captureStream(30), { mimeType: type, videoBitsPerSecond: 8e6 });
+    const chunks = []; rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+    const finished = new Promise((r) => (rec.onstop = r));
+    rec.start(1000);
+    const t0 = performance.now();
+    await new Promise((resolve) => {
+      const tick = () => {
+        const sec = (performance.now() - t0) / 1000;
+        if (reelStop || sec >= TOTAL) return resolve();
+        frame(sec); msg(`Video hazırlanıyor… %${Math.round(sec / TOTAL * 100)}<br>Ekranı kapatmayın, uygulamadan çıkmayın.`);
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+    rec.stop(); await finished;
+    if (reelStop) return;
+    const isMp4 = (rec.mimeType || type).includes("mp4");
+    const blob = new Blob(chunks, { type: isMp4 ? "video/mp4" : "video/webm" });
+    const url = URL.createObjectURL(blob), name = ev.slug || "ani-kamerasi";
+    $("#reelDl").href = url; $("#reelDl").download = (name || "ani-kamerasi") + "-video." + (isMp4 ? "mp4" : "webm");
+    $("#reelDl").classList.remove("hidden");
+    msg(isMp4 ? `Videonuz hazır (${imgs.length} kare, ${Math.round(TOTAL)} sn). İndirip Instagram'a yükleyebilirsiniz; müziği Instagram'dan ekleyin.`
+              : `Videonuz hazır. Bu tarayıcı WEBM verdi; Instagram için Chrome'un güncel sürümü ya da iPhone'da Safari ile MP4 alabilirsiniz.`);
+  };
+
   $("#zipBtn").onclick = async () => {
     App.showError($("#zipErr"), "");
     if (!data.event.revealed) return App.toast("Fotoğraflar henüz açılmadı.");
