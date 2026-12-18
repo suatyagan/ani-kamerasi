@@ -88,8 +88,32 @@
       <section data-tab="etkinlikler" class="hidden">
         <div class="actions" style="margin-bottom:10px;justify-content:space-between">
           <input class="input" id="fEvent" placeholder="İsim ya da mekan ara" style="width:240px">
-          <button class="btn ghost sm" id="cleanup">🧹 Süresi dolanları sil</button>
+          <span class="actions"><button class="btn primary sm" id="newEvBtn">＋ Etkinlik aç</button>
+          <button class="btn ghost sm" id="cleanup">🧹 Süresi dolanları sil</button></span>
         </div>
+        <form class="card hidden" id="newEv" style="margin-bottom:14px">
+          <b>Yeni etkinlik</b>
+          <label class="field">Kod</label>
+          <select class="input" name="code" required></select>
+          <div class="grid2">
+            <div><label class="field">1. isim</label><input class="input" name="a" required maxlength="40" placeholder="Ayşe"></div>
+            <div><label class="field">2. isim <span class="muted">(isteğe bağlı)</span></label><input class="input" name="b" maxlength="40" placeholder="Mehmet"></div>
+          </div>
+          <div class="grid2">
+            <div><label class="field">Etkinlik</label><select class="input" name="type"><option>Düğün</option><option>Nişan</option><option>Kına</option><option>Söz</option><option>Doğum günü</option><option>Mezuniyet</option><option>Kurumsal</option><option>Diğer</option></select></div>
+            <div><label class="field">Tarih</label><input class="input" name="date" type="date" required></div>
+          </div>
+          <div class="grid2">
+            <div><label class="field">Mekan</label><input class="input" name="venue" maxlength="60" placeholder="Latife Bahçe"></div>
+            <div><label class="field">Müşteri telefonu (WhatsApp)</label><input class="input" name="phone" type="tel" inputmode="tel" maxlength="20" placeholder="05xx xxx xx xx"></div>
+          </div>
+          <label class="field">Fotoğraflar ne zaman görünsün?</label>
+          <select class="input" name="reveal"><option value="0">Hemen</option><option value="1">Ertesi sabah 10:00 (sürpriz)</option></select>
+          <div class="small muted" style="margin-top:10px;line-height:1.5">Müşteri KVKK aydınlatma metnini ve hizmet koşullarını kabul etmiş olmalı; albüm paket süresi sonunda otomatik silinir.</div>
+          <div class="actions" style="margin-top:12px"><button class="btn primary" type="submit">Etkinliği oluştur</button><button class="btn ghost" type="button" id="newEvCancel">Vazgeç</button></div>
+          <div class="err" id="newEvErr"></div>
+        </form>
+        <div class="card hidden" id="newEvDone" style="margin-bottom:14px;border:2px solid var(--accent)"></div>
         <div class="tablewrap"><table class="list" id="events"></table></div>
       </section>
 
@@ -272,6 +296,39 @@
 
   // ---------- etkinlikler ----------
   let eventRows = [];
+  // ---- Panelden etkinlik açma ----
+  $("#newEvBtn").onclick = async () => {
+    const f = $("#newEv"); $("#newEvDone").classList.add("hidden");
+    try {
+      const codes = await q(sb.from("ak_activation_codes").select("code,brand_id,package_id,batch").eq("status", "new").order("created_at", { ascending: false }).limit(300));
+      if (!codes.length) return App.toast("Kullanılmamış kod yok. Önce Kodlar sekmesinden kod üretin.");
+      f.code.innerHTML = codes.map((c) => `<option value="${esc(c.code)}">${esc(c.code)} · ${esc(brandName(c.brand_id))} · ${esc(c.package_id)}${c.batch ? " · " + esc(c.batch) : ""}</option>`).join("");
+      f.classList.remove("hidden"); f.a.focus();
+    } catch (err) { App.toast(err.message); }
+  };
+  $("#newEvCancel").onclick = () => $("#newEv").classList.add("hidden");
+  $("#newEv").onsubmit = async (e) => {
+    e.preventDefault(); const f = e.target; App.showError($("#newEvErr"), "");
+    const btn = f.querySelector("[type=submit]"); btn.disabled = true;
+    try {
+      const r = await App.rpc("ak_activate_code", { p_code: f.code.value, p_name_a: f.a.value, p_name_b: f.b.value, p_event_type: f.type.value,
+        p_event_date: f.date.value, p_venue: f.venue.value, p_email: null, p_reveal_next_morning: f.reveal.value === "1", p_phone: f.phone.value });
+      if (r && r.error) throw new Error(r.error);
+      const ev = { ...r.event, slug: r.slug, album_key: r.album_key }, bn = ev.brand && ev.brand.name;
+      $("#newEvDone").innerHTML = `<b>✅ ${esc(App.couple(ev))} · ${esc(ev.event_type)} açıldı</b>
+        <div class="small muted" style="margin:6px 0 10px">${esc(App.fmtDate(ev.event_date))}${ev.venue ? " · " + esc(ev.venue) : ""}</div>
+        <div class="actions">
+          <a class="btn primary sm" target="_blank" rel="noopener" href="${App.waLink(App.msgWelcome(ev, bn), f.phone.value)}">📩 Müşteriye gönder</a>
+          <a class="btn ghost sm" target="_blank" href="${App.cardLink(ev.slug)}">🖨️ Masa kartı</a>
+          <a class="btn ghost sm" target="_blank" href="${App.albumLink(ev.slug, ev.album_key)}">Albüm</a>
+          <button class="btn ghost sm" type="button" onclick="App.copy('${App.guestLink(ev.slug)}')">Misafir linkini kopyala</button>
+        </div>`;
+      $("#newEvDone").classList.remove("hidden"); f.reset(); f.classList.add("hidden");
+      loadEvents();
+    } catch (err) { App.showError($("#newEvErr"), err.message); }
+    btn.disabled = false;
+  };
+
   async function loadEvents() {
     const [rows, stats] = await Promise.all([q(sb.from("ak_events").select("*").order("event_date", { ascending: false }).limit(500)), q(sb.from("ak_event_stats").select("*"))]);
     const st = Object.fromEntries(stats.map((s) => [s.event_id, s]));
