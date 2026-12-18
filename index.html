@@ -80,6 +80,8 @@
           <option value="0">Hemen — çekildikçe albüme düşsün</option>
           <option value="1">Ertesi sabah 10:00 — tek kullanımlık makine gibi sürpriz</option>
         </select>
+        <label class="field">Telefon (WhatsApp) <span class="muted">(linkler ve fotoğraflar bu numaraya gönderilir)</span></label>
+        <input class="input" name="phone" type="tel" inputmode="tel" maxlength="20" placeholder="05xx xxx xx xx">
         <label class="field">E-posta <span class="muted">(albüm linkinizi kaybederseniz diye)</span></label>
         <input class="input" name="email" type="email" maxlength="80" placeholder="ornek@eposta.com">
         <label class="check"><input type="checkbox" name="kvkk" required> <span>Hizmet koşullarını ve <a href="kvkk.html" target="_blank">KVKK aydınlatma metnini</a> okudum. Misafirlerin yüklediği fotoğrafların paket süresi sonunda silineceğini biliyorum.</span></label>
@@ -152,7 +154,7 @@
     try {
       const r = await rpc("ak_activate_code", {
         p_code: checked.code, p_name_a: f.a.value, p_name_b: f.b.value, p_event_type: f.type.value,
-        p_event_date: f.date.value, p_venue: f.venue.value, p_email: f.email.value,
+        p_event_date: f.date.value, p_venue: f.venue.value, p_email: f.email.value, p_phone: f.phone.value,
         p_reveal_next_morning: f.reveal.value === "1",
       });
       const ev = r.event;
@@ -163,7 +165,7 @@
       $("#doneMeta").textContent = ev.event_type + " · " + App.fmtDate(ev.event_date);
       $("#doneQr").innerHTML = App.qrSvg(guest);
       $("#guestLink").textContent = guest; $("#albumLink").textContent = album;
-      $("#waSelf").href = App.waLink(App.msgWelcome({ ...ev, slug: r.slug, album_key: r.album_key }, ev.brand && ev.brand.name));
+      $("#waSelf").href = App.waLink(App.msgWelcome({ ...ev, slug: r.slug, album_key: r.album_key }, ev.brand && ev.brand.name), f.phone.value);
       $("#cardBtn").href = App.cardLink(r.slug); $("#albumBtn").href = album;
       $("#step-form").classList.add("hidden"); $("#step-done").classList.remove("hidden"); window.scrollTo(0, 0);
     } catch (err) { App.showError($("#eventErr"), err.message); }

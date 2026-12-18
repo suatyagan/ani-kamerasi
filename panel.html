@@ -294,8 +294,9 @@
           <td><div class="actions">
             <button class="btn ghost sm" data-act="guest" data-id="${e.id}">Misafir linki</button>
             <a class="btn ghost sm" target="_blank" href="${App.albumLink(e.slug, e.album_key)}">Albüm</a>
-            <a class="btn ghost sm" target="_blank" rel="noopener" title="Etkinlikten önce: albüm, misafir linki ve masa kartı" href="${App.waLink(App.msgWelcome(e, brandName(e.brand_id)))}">📩 Kurulum</a>
-            <a class="btn ghost sm" target="_blank" rel="noopener" title="Etkinlikten sonra: fotoğraflar hazır" href="${App.waLink(App.msgDelivery(e, brandName(e.brand_id)))}">✅ Teslim</a>
+            <a class="btn ghost sm" target="_blank" rel="noopener" title="Etkinlikten önce: albüm, misafir linki ve masa kartı" href="${App.waLink(App.msgWelcome(e, brandName(e.brand_id)), e.contact_phone)}">📩 Kurulum</a>
+            <a class="btn ghost sm" target="_blank" rel="noopener" title="Etkinlikten sonra: fotoğraflar hazır" href="${App.waLink(App.msgDelivery(e, brandName(e.brand_id)), e.contact_phone)}">✅ Teslim</a>
+            <button class="btn ghost sm" data-act="phone" data-id="${e.id}">${e.contact_phone ? "📞 " + esc(e.contact_phone) : "📞 Telefon ekle"}</button>
             <a class="btn ghost sm" target="_blank" href="${App.cardLink(e.slug)}">Kart</a>
             <a class="btn ghost sm" target="_blank" href="rapor.html?id=${encodeURIComponent(e.id)}">Rapor</a>
             <button class="btn ghost sm" data-act="toggle" data-id="${e.id}">${e.status === "active" ? "Kapat" : "Aç"}</button>
@@ -308,6 +309,11 @@
     const b = e.target.closest("[data-act]"); if (!b) return; const ev = eventRows.find((x) => x.id === b.dataset.id);
     try {
       if (b.dataset.act === "guest") App.copy(App.guestLink(ev.slug));
+      if (b.dataset.act === "phone") {
+        const v = prompt(App.couple(ev) + " · müşterinin WhatsApp numarası (silmek için boş bırakın):", ev.contact_phone || "");
+        if (v === null) return;
+        await App.rpc("ak_set_event_phone", { p_event: ev.id, p_phone: v }); App.toast("Telefon kaydedildi"); loadEvents();
+      }
       if (b.dataset.act === "toggle") { await q(sb.from("ak_events").update({ status: ev.status === "active" ? "closed" : "active" }).eq("id", ev.id)); loadEvents(); }
       if (b.dataset.act === "del") { if (!confirm(App.couple(ev) + " etkinliği ve TÜM fotoğrafları kalıcı olarak silinsin mi?")) return; await deleteEvent(ev); App.toast("Silindi"); loadEvents(); }
     } catch (err) { App.toast(err.message); }

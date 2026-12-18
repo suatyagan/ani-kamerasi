@@ -34,7 +34,14 @@
 
   // ---- Müşteriye giden hazır WhatsApp mesajları (tek yerden) ----
   App.isCouple = (ev) => ["Düğün", "Nişan", "Kına", "Söz"].includes(ev.event_type);
-  App.waLink = (text, phone) => "https://wa.me/" + (phone ? String(phone).replace(/\D/g, "").replace(/^0/, "90") : "") + "?text=" + encodeURIComponent(text);
+  App.waPhone = (phone) => {
+    let d = String(phone || "").replace(/\D/g, "");
+    if (d.startsWith("00")) d = d.slice(2);
+    if (d.startsWith("0")) d = "90" + d.slice(1);
+    else if (d.length === 10 && d.startsWith("5")) d = "90" + d;
+    return d;
+  };
+  App.waLink = (text, phone) => "https://wa.me/" + App.waPhone(phone) + "?text=" + encodeURIComponent(text);
   App.msgWelcome = (ev, brandName) => {
     return [
       `Merhaba! ${App.couple(ev)} · ${ev.event_type} için Anı Kamerası hazır 🎉`,
